@@ -19,7 +19,7 @@
   //   npx wrangler r2 bucket create palmreadings-photos
   //   npx wrangler d1 migrations apply palmreadings --remote
   "d1_databases": [
-    { "binding": "DB", "database_name": "palmreadings", "database_id": "REPLACE_WITH_DATABASE_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "palmreadings", "database_id": "a3ba4b0d-0ede-46b0-928a-5b513232791e", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "palmreadings-photos" }],
   // Daily photo retention job (see expireOldPhotos in server/store.ts).
