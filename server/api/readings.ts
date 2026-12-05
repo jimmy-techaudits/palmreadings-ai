@@ -35,16 +35,3 @@ export async function handleSavedReading(request: Request, env: Env, path: strin
   }
   return new Response('Method not allowed', { status: 405 });
 }
-
-/** DELETE /api/admin/readings/:id with "Authorization: Bearer <ADMIN_TOKEN>", for deletion requests by email. */
-export async function handleAdmin(request: Request, env: Env, path: string): Promise<Response | null> {
-  const m = path.match(/^\/api\/admin\/readings\/([^/]+)$/);
-  if (!m) return null;
-  if (!env.ADMIN_TOKEN || request.headers.get('authorization') !== `Bearer ${env.ADMIN_TOKEN}`) {
-    return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  if (request.method !== 'DELETE') return new Response('Method not allowed', { status: 405 });
-  if (!READING_ID_RE.test(m[1])) return Response.json({ error: 'Invalid id' }, { status: 400 });
-  const existed = await deleteReading(env, m[1]);
-  return Response.json({ deleted: existed });
-}

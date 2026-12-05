@@ -1,14 +1,12 @@
 import type { ReadingRequest, StreamEvent } from '../../shared/types';
 import type { Env } from '../env';
-import { sendFreeReadingEmail, sendPaidReadingEmail, logSubscriber } from '../email';
-import { sendToGoogle } from '../google';
+import { sendFreeReadingEmail, sendPaidReadingEmail } from '../email';
 import { addSubscriber, confirmPaid, ensureVisitor, freeAvailable, markUsed, recordFreeClaim, type Purchase } from '../payments';
 import { runReading } from '../pipeline';
 import { getProvider } from '../providers';
 import { checkLimits, clientIp, READING_LIMITS, verifyTurnstile } from '../protect';
 import { saveReading } from '../store';
 import { validateRequest } from '../validate';
-import { EMAIL_CONSENT_TEXT } from '../../shared/business';
 
 const MAX_BODY_BYTES = 12_000_000;
 
@@ -67,19 +65,6 @@ export async function handleReading(request: Request, env: Env, ctx: ExecutionCo
     return json({ error: 'The reading service is not configured yet.' }, 503, visitor.setCookie);
   }
 
-  // Anonymous usage event, logged to the Google Sheet (no names, ages or photos).
-  waitUntil(
-    sendToGoogle(env, 'usage', {
-      mode: body.mode,
-      focus: body.focus,
-      includeFamily: body.includeFamily,
-      curious: body.curious ?? '',
-      photoCount: body.photos.length,
-      provider: provider.name,
-      paid: purchase ? 'paid' : 'free',
-    }).catch((e) => console.error('Usage log failed:', e)),
-  );
-
   const origin = new URL(request.url).origin;
   const paid = purchase;
 
@@ -111,10 +96,9 @@ export async function handleReading(request: Request, env: Env, ctx: ExecutionCo
               if (email) {
                 const token = await addSubscriber(env, email, id);
                 waitUntil(
-                  Promise.all([
-                    sendFreeReadingEmail(env, email, link, `${origin}/api/unsubscribe?token=${token}`),
-                    logSubscriber(env, email, 'subscribed', EMAIL_CONSENT_TEXT),
-                  ]).catch((e) => console.error('Free reading email failed:', e)),
+                  sendFreeReadingEmail(env, email, link, `${origin}/api/unsubscribe?token=${token}`).catch((e) =>
+                    console.error('Free reading email failed:', e),
+                  ),
                 );
               }
             }

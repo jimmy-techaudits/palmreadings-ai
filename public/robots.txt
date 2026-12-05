@@ -4,5 +4,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin/
 
 Sitemap: https://palmreadings.ai/sitemap.xml

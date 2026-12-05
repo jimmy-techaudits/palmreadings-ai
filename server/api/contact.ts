@@ -1,5 +1,6 @@
 import type { Env } from '../env';
 import { sendToGoogle } from '../google';
+import { saveContactMessage } from '../admin';
 import { checkLimits, clientIp, CONTACT_LIMITS, verifyTurnstile } from '../protect';
 
 interface ContactForm {
@@ -15,7 +16,7 @@ interface ContactForm {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function handleContact(request: Request, env: Env): Promise<Response> {
+export async function handleContact(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   let body: ContactForm;
   try {
     body = await request.json();
@@ -37,12 +38,19 @@ export async function handleContact(request: Request, env: Env): Promise<Respons
   const limited = await checkLimits(env, request, CONTACT_LIMITS);
   if (limited) return Response.json({ error: limited }, { status: 429 });
 
+  // Saved first (shown on the admin page), then emailed to hello@ so nothing is lost if email fails.
   try {
-    const sent = await sendToGoogle(env, 'contact', { name, email, subject, message });
-    if (!sent) console.log('Contact form (Google Apps Script not configured):', JSON.stringify({ name, email, subject, message }));
+    await saveContactMessage(env, { name, email, subject, message });
   } catch (e) {
-    console.error('Contact delivery failed:', e);
+    console.error('Saving contact message failed:', e);
     return Response.json({ error: 'Your message could not be sent. Please email hello@palmreadings.ai.' }, { status: 502 });
   }
+  ctx.waitUntil(
+    sendToGoogle(env, 'contact', { name, email, subject, message })
+      .then((sent) => {
+        if (!sent) console.log('Contact message saved; email notification not configured (GOOGLE_SCRIPT_URL).');
+      })
+      .catch((e) => console.error('Contact email notification failed (message is saved):', e)),
+  );
   return new Response(null, { status: 204 });
 }

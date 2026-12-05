@@ -3,7 +3,8 @@ import { READING_ID_RE } from '../shared/types';
 import { handleContact } from '../server/api/contact';
 import { handleFeedback } from '../server/api/feedback';
 import { handleReading } from '../server/api/reading';
-import { handleAdmin, handleSavedReading } from '../server/api/readings';
+import { handleAdminApi } from '../server/api/admin';
+import { handleSavedReading } from '../server/api/readings';
 import {
   handleCheckout,
   handleCheckoutStatus,
@@ -29,7 +30,7 @@ const POST_API: Record<string, (req: Request, env: Env, ctx: ExecutionContext) =
 /** Payment routes with an id or a GET method. Returns null when the path isn't one of them. */
 async function routePayments(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response | null> {
   if (path === '/api/config' && request.method === 'GET') return handleConfig(request, env);
-  if (path === '/api/unsubscribe' && (request.method === 'GET' || request.method === 'POST')) return handleUnsubscribe(request, env, ctx);
+  if (path === '/api/unsubscribe' && (request.method === 'GET' || request.method === 'POST')) return handleUnsubscribe(request, env);
   const mock = path.match(/^\/api\/checkout\/mock\/([A-Za-z0-9_]+)$/);
   if (mock && request.method === 'GET') return handleMockCheckout(request, env, mock[1]);
   const status = path.match(/^\/api\/checkout\/([A-Za-z0-9_]+)$/);
@@ -100,9 +101,19 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     }
     return (
       (await handleSavedReading(request, env, path)) ??
-      (await handleAdmin(request, env, path)) ??
+      (await handleAdminApi(request, env, path)) ??
       Response.json({ error: 'Not found' }, { status: 404 })
     );
+  }
+
+  // The admin page: never indexed or cached. Its data (/api/admin/) checks the sign-in on every request.
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    if (!path.endsWith('/')) return Response.redirect(`${url.origin}/admin/`, 301);
+    const page = await env.ASSETS.fetch(request);
+    const res = new Response(page.body, page);
+    res.headers.set('x-robots-tag', 'noindex, nofollow');
+    res.headers.set('cache-control', 'private, no-store');
+    return res;
   }
 
   // Private reading links: /r/<id>/ all serve the same static page, which loads the reading by id.

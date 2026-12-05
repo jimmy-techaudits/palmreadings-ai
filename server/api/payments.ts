@@ -2,7 +2,7 @@
 // POST /api/stripe/webhook, POST /api/readings/:id/unlock, GET|POST /api/unsubscribe.
 import { FOCUS_LABELS } from '../../shared/plan';
 import { READING_ID_RE, type CheckoutStatus, type Focus, type Mode, type SiteConfig, type StreamEvent } from '../../shared/types';
-import { logSubscriber, sendPaidReadingEmail } from '../email';
+import { sendPaidReadingEmail } from '../email';
 import type { Env } from '../env';
 import { confirmPaid, createPurchase, ensureVisitor, freeAvailable, getPurchase, markPaid, prices, unsubscribe } from '../payments';
 import { writeFull } from '../pipeline';
@@ -165,10 +165,9 @@ export async function handleUnlock(request: Request, env: Env, ctx: ExecutionCon
 }
 
 /** GET (link in emails) or POST (one-click) /api/unsubscribe?token=... */
-export async function handleUnsubscribe(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+export async function handleUnsubscribe(request: Request, env: Env): Promise<Response> {
   const token = new URL(request.url).searchParams.get('token') ?? '';
   const email = await unsubscribe(env, token);
-  if (email) ctx.waitUntil(logSubscriber(env, email, 'unsubscribed').catch((e) => console.error('Unsubscribe log failed:', e)));
   if (request.method === 'POST') return new Response(null, { status: email ? 204 : 404 });
   const message = email ? 'You’re unsubscribed. You won’t get any more emails from us.' : 'This unsubscribe link isn’t valid. If you keep getting emails, write to hello@palmreadings.ai.';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Unsubscribe | Palm Readings AI</title></head>

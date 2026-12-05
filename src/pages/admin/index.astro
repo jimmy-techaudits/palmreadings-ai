@@ -1,0 +1,11 @@
+---
+// The admin page. In production, Cloudflare Access protects /admin/ and /api/admin/ (see README).
+import Base from '../../layouts/Base.astro';
+import AdminApp from '../../app/admin/AdminApp';
+---
+
+<Base title="Admin | Palm Readings AI" description="Palm Readings AI admin." noindex hideCta>
+  <AdminApp client:only="react">
+    <div slot="fallback" class="flex min-h-[60vh] items-center justify-center text-ink-soft">Loading…</div>
+  </AdminApp>
+</Base>

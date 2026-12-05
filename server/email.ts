@@ -41,7 +41,3 @@ export function sendPaidReadingEmail(env: Env, to: string, link: string) {
   });
 }
 
-/** Keeps the subscriber list in the Google Sheet in step with D1 (for campaigns). */
-export function logSubscriber(env: Env, email: string, status: 'subscribed' | 'unsubscribed', consentText?: string) {
-  return sendToGoogle(env, 'subscriber', { email, status, consentText: consentText ?? '' });
-}

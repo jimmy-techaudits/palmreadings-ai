@@ -1,6 +1,5 @@
 import { READING_ID_RE } from '../../shared/types';
 import type { Env } from '../env';
-import { sendToGoogle } from '../google';
 import { saveFeedback } from '../store';
 
 interface Feedback {
@@ -29,6 +28,5 @@ export async function handleFeedback(request: Request, env: Env): Promise<Respon
   if (body.readingId && READING_ID_RE.test(body.readingId)) {
     await saveFeedback(env, body.readingId, body.rating, payload.comment).catch((e) => console.error('Feedback save failed:', e));
   }
-  await sendToGoogle(env, 'feedback', payload).catch((e) => console.error('Feedback forward failed:', e));
   return new Response(null, { status: 204 });
 }

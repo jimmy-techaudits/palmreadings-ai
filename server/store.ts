@@ -145,7 +145,9 @@ export async function deleteReading(env: Env, id: string): Promise<boolean> {
 }
 
 export async function saveFeedback(env: Env, id: string, rating: 1 | -1, comment: string) {
-  await env.DB.prepare('UPDATE readings SET rating = ?, feedback = ? WHERE id = ?').bind(rating, comment || null, id).run();
+  await env.DB.prepare('UPDATE readings SET rating = ?, feedback = ?, feedback_at = ? WHERE id = ?')
+    .bind(rating, comment || null, new Date().toISOString(), id)
+    .run();
 }
 
 /** Gives or withdraws permission to use this reading's photos in marketing. */

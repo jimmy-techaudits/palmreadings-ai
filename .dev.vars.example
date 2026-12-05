@@ -17,10 +17,15 @@ ANTHROPIC_API_KEY=
 OPENAI_API_KEY=
 GEMINI_API_KEY=
 
-# Google Workspace (contact form email + feedback/usage log). See "Contact form and Google Workspace"
-# in the README. Leave unset locally to just print contact messages in the terminal.
+# Google Workspace email (contact notifications and reading-link emails). See "Email through Google
+# Workspace" in the README. Leave unset locally: nothing is emailed, contact messages are still saved.
 # GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/.../exec
 # GOOGLE_SCRIPT_SECRET=the same long random string as the script's SECRET property
+
+# Admin page: open on localhost. In production, Cloudflare Access (see README) plus:
+# ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com
+# ACCESS_AUD=the Access application's Audience tag
+# ADMIN_TOKEN=long random string, for scripts
 
 # Payments. Without a Stripe key, checkout is simulated on localhost ("Test mode").
 # STRIPE_SECRET_KEY=sk_test_...

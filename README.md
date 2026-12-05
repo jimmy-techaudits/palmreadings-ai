@@ -74,16 +74,10 @@ Storage code: `server/store.ts`, schema: `migrations/`. Each row has anonymous c
 age band, dominant hand, element, marriage/children ranges, feedback rating) for statistics, plus the
 full reading JSON (which includes any first name given).
 
-**Deleting a reading for someone who emails in.** If they send their link, the id is the part after
-`/r/`. Otherwise find it, then delete it (this also deletes its photos):
-
-```bash
-npx wrangler d1 execute palmreadings --remote --command \
-  "SELECT id, created_at, focus FROM readings WHERE data LIKE '%\"name\":\"Jordan\"%' ORDER BY created_at DESC"
-curl -X DELETE https://palmreadings.ai/api/admin/readings/<id> -H "Authorization: Bearer $ADMIN_TOKEN"
-```
-
-Set the token once with `npx wrangler secret put ADMIN_TOKEN` (any long random string).
+**Deleting a reading for someone who emails in.** On the admin page (`/admin/`, Readings tab), search by
+their private link, first name or email, check it's theirs, and click Delete (this also deletes its
+photos). From a script, the same works with the admin token:
+`curl -X DELETE https://palmreadings.ai/api/admin/readings/<id> -H "Authorization: Bearer $ADMIN_TOKEN"`.
 
 **Photos you may use in marketing** (permission given and photos not yet expired):
 
@@ -135,26 +129,56 @@ Stop the server with Ctrl+C.
 For hot reload: `npm run preview` (Worker on :8787) in one terminal, `npm run dev` (Astro on :4321,
 proxies /api) in another.
 
-## Contact form and Google Workspace
+## Admin page
 
-The contact form, feedback and anonymous usage log go through one Google Apps Script in your Google
-Workspace (`google-apps-script/Code.gs`). It emails each contact message to hello@palmreadings.ai from
-your Workspace account (Reply goes to the visitor) and logs messages, feedback and usage to tabs in a
-Google Sheet. The website only needs the script's URL and a shared secret.
+`palmreadings.ai/admin/` (`src/app/admin/AdminApp.tsx`, data from `server/admin.ts` and
+`server/api/admin.ts`). Everything is read from the D1 database; nothing is kept in Google.
 
-1. Signed in to Google Workspace, create a Google Sheet, e.g. "Palm Readings AI log".
-2. **Extensions → Apps Script**. Replace the code with `google-apps-script/Code.gs` and save.
-3. **Project Settings → Script properties → Add property**: `SECRET` = a long random string
-   (`openssl rand -hex 24` makes one). Optional: `CONTACT_TO` if messages should go somewhere other than
-   hello@palmreadings.ai.
-4. **Deploy → New deployment → Web app**. Execute as: **Me**. Who has access: **Anyone**. Deploy,
-   authorize, and copy the web app URL.
+- **Overview**: revenue and sales, readings, free previews, how many were unlocked, paid-up-front
+  readings and new subscribers (last 24 hours, 7 days, 30 days, all time); reading types, what people
+  are most curious about, age bands, hand elements, feedback.
+- **Messages**: contact form messages, with "Mark as handled".
+- **Subscribers**: everyone who gave their email, with consent time; CSV export (active only, or
+  everyone) for campaigns, and a manual unsubscribe.
+- **Purchases**: paid checkouts, linked to the reading and to Stripe.
+- **Feedback**: ratings and comments, linked to the reading.
+- **Readings**: search by link, first name or email; open or delete (deletion requests).
+
+**Who can open it.** In production, Cloudflare Access (free for up to 50 people) asks for a Google
+Workspace sign-in before anyone reaches `/admin/` or `/api/admin/`, and the Worker checks the Access
+sign-in again on every admin request. Set up once in the Cloudflare dashboard: Zero Trust → Access →
+Applications → Add an application → Self-hosted, with two public hostnames, `palmreadings.ai/admin`
+and `palmreadings.ai/api/admin`, and a policy "Allow" for your email address (add the workers.dev
+host too while testing). Then copy the team domain (e.g. `palmreadings.cloudflareaccess.com`) and the
+application's Audience (AUD) tag into `npx wrangler secret put ACCESS_TEAM_DOMAIN` and
+`npx wrangler secret put ACCESS_AUD`. Without both, the admin page refuses everyone in production
+(it is always open on localhost). Scripts can use `Authorization: Bearer <ADMIN_TOKEN>` instead.
+
+## Email through Google Workspace
+
+Cloudflare can't send email to customers, so emails go out from your Workspace account through a small
+Google Apps Script (`google-apps-script/Code.gs`). It only sends; it stores nothing. It sends:
+each contact form message to hello@palmreadings.ai (Reply goes to the visitor; the message is also
+saved on the admin page), and the private reading link (after a free reading to people who gave their
+email, and after a purchase).
+
+1. Signed in as hello@palmreadings.ai, go to script.google.com → **New project**, name it
+   "Palm Readings AI email".
+2. Replace the code in `Code.gs` with `google-apps-script/Code.gs` (on a Mac:
+   `pbcopy < google-apps-script/Code.gs`) and save.
+3. **Project Settings → Script properties → Add script property**: `SECRET` = a long random string
+   (`openssl rand -hex 24`). Optional: `CONTACT_TO` (default hello@palmreadings.ai), `FROM_ALIAS` (a
+   "Send mail as" alias if the script runs under another account).
+4. **Deploy → New deployment → Web app**. Execute as: **Me**. Who has access: **Anyone** (the website
+   calls it without a Google sign-in; the secret keeps everyone else out). Deploy, authorize (on "Google
+   hasn't verified this app": Advanced → Go to … → Allow), and copy the web app URL.
 5. Locally, put both in `.dev.vars`: `GOOGLE_SCRIPT_URL=...` and `GOOGLE_SCRIPT_SECRET=...`. In
    production: `npx wrangler secret put GOOGLE_SCRIPT_URL` and `npx wrangler secret put GOOGLE_SCRIPT_SECRET`.
 6. After changing the script later: **Deploy → Manage deployments → edit → Version: New version** (the
    URL stays the same).
 
-Without these settings, contact messages are only printed in the terminal (fine for local work).
+Google Workspace sends up to about 1,500 emails a day this way. Without these settings, nothing is
+emailed (contact messages are still saved on the admin page).
 
 ## Launch checklist
 
@@ -177,7 +201,8 @@ Do these in order. Nothing changes for visitors until the nameservers move (step
      `npx wrangler d1 migrations apply palmreadings --remote`.
    - `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY` if you switch providers). `AI_PROVIDER` and the models are
      set in `wrangler.jsonc`.
-   - `TURNSTILE_SECRET_KEY`, `RATE_LIMIT_SALT` (any long random string), `ADMIN_TOKEN` (for deletion requests).
+   - `TURNSTILE_SECRET_KEY`, `RATE_LIMIT_SALT` (any long random string), `ADMIN_TOKEN` (for scripts).
+   - `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (see Admin page).
    - `GOOGLE_SCRIPT_URL`, `GOOGLE_SCRIPT_SECRET` (see above).
    - `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (next step).
    - Set a monthly spending limit in your OpenAI account.
@@ -195,7 +220,7 @@ Do these in order. Nothing changes for visitors until the nameservers move (step
 8. **Attach the domain**: once Cloudflare shows the domain as active, uncomment the `routes` block in
    `wrangler.jsonc` and `npm run deploy` again (attaches palmreadings.ai, www and app). In Cloudflare →
    SSL/TLS → Edge Certificates, turn on **Always Use HTTPS**.
-9. **Check**: every page, a full reading, the contact form (a message arrives in hello@ and in the Sheet),
+9. **Check**: every page, a full reading, the contact form (a message arrives in hello@ and on the admin page),
    an email to and from hello@palmreadings.ai, and that www.palmreadings.ai and app.palmreadings.ai
    redirect. `https://palmreadings.ai/robots.txt` should show the sitemap line, not "Disallow: /".
 10. **Search engines**: in Google Search Console (and Bing Webmaster Tools), submit
@@ -272,7 +297,7 @@ locally, use Cloudflare's test keys from `.dev.vars.example`.
   "Continue without email". Entering an email means agreeing to marketing emails; the wording
   (`EMAIL_CONSENT_TEXT` in `shared/business.ts`) and time are stored in `subscribers`. Emails go out
   through the Google Apps Script with an unsubscribe link (`/api/unsubscribe`) and the postal address.
-  The "Subscribers" tab of the Google Sheet mirrors the list for campaigns. Buyers get their link at the
+  The admin page's Subscribers tab exports the list as CSV for campaigns. Buyers get their link at the
   email used at checkout (transactional).
 - **Prices**: `PRICE_SOLO_CENTS` / `PRICE_COUPLE_CENTS` (defaults 499 / 799). Promotion codes created in
   Stripe work at checkout.

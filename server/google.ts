@@ -1,9 +1,9 @@
-// Google Workspace connection: one Google Apps Script web app (google-apps-script/Code.gs) that
-// emails contact messages and reading links from your Workspace account, and logs messages, feedback,
-// usage and email subscribers to a Sheet.
+// Google Workspace connection: a Google Apps Script web app (google-apps-script/Code.gs) that sends
+// email from your Workspace account: contact form notifications and private reading links.
+// All data lives in D1 and is viewed on the admin page; nothing is logged in Google.
 import type { Env } from './env';
 
-export type GoogleAction = 'contact' | 'feedback' | 'usage' | 'email' | 'subscriber';
+export type GoogleAction = 'contact' | 'email';
 
 /**
  * Sends one event to the Apps Script. Returns true only if the script confirmed it ({"ok": true}).

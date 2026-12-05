@@ -2,8 +2,14 @@ export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   PHOTOS: R2Bucket;
-  /** Bearer token for the admin delete endpoint (deletion requests by email). */
+  /** Bearer token for the admin API from scripts (e.g. curl for deletion requests). */
   ADMIN_TOKEN?: string;
+  /**
+   * Cloudflare Access protecting /admin/ and /api/admin/: your team domain (e.g. "palmreadings.cloudflareaccess.com")
+   * and the Access application's Audience (AUD) tag. The Worker checks the Access sign-in on every admin request.
+   */
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
   /** Cloudflare Turnstile secret. When unset (local dev), the check is skipped. */
   TURNSTILE_SECRET_KEY?: string;
   /** Secret salt for hashing IP addresses in rate-limit counters. */
