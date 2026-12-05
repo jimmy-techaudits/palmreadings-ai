@@ -12,6 +12,8 @@ export interface Env {
   ACCESS_AUD?: string;
   /** Cloudflare Turnstile secret. When unset (local dev), the check is skipped. */
   TURNSTILE_SECRET_KEY?: string;
+  /** Cloudflare Turnstile site key (public). Sent to the browser by /api/config. */
+  TURNSTILE_SITE_KEY?: string;
   /** Secret salt for hashing IP addresses in rate-limit counters. */
   RATE_LIMIT_SALT?: string;
   READINGS_PER_HOUR_PER_IP?: string;

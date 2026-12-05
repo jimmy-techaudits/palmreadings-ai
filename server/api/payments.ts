@@ -19,6 +19,7 @@ export async function handleConfig(request: Request, env: Env): Promise<Response
     prices: prices(env),
     freeAvailable: await freeAvailable(env, request, visitor.setCookie ? null : visitor.id),
     payments: paymentsMode(env, request),
+    turnstileSiteKey: env.TURNSTILE_SECRET_KEY ? (env.TURNSTILE_SITE_KEY ?? '') : '',
   };
   const headers: Record<string, string> = { ...NO_STORE };
   if (visitor.setCookie) headers['set-cookie'] = visitor.setCookie;

@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { TURNSTILE_SITE_KEY } from '../../site';
 
 interface TurnstileApi {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -27,26 +26,25 @@ function loadScript(): Promise<void> {
   return scriptPromise;
 }
 
-export const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY);
-
 /**
  * Cloudflare Turnstile bot check. Invisible for most visitors; shows a checkbox only when
  * Cloudflare needs one. Tokens are single-use: re-mount (change `key`) to get a fresh one.
+ * The site key comes from /api/config (the TURNSTILE_SITE_KEY setting); without one, nothing renders.
  */
-export function Turnstile({ onToken }: { onToken: (token: string | null) => void }) {
+export function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: string | null) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
 
   useEffect(() => {
-    if (!turnstileEnabled) return;
+    if (!siteKey) return;
     let id: string | null = null;
     let cancelled = false;
     loadScript()
       .then(() => {
         if (cancelled || !ref.current || !window.turnstile) return;
         id = window.turnstile.render(ref.current, {
-          sitekey: TURNSTILE_SITE_KEY,
+          sitekey: siteKey,
           theme: 'dark',
           appearance: 'interaction-only',
           callback: (t: string) => cb.current(t),
@@ -59,8 +57,8 @@ export function Turnstile({ onToken }: { onToken: (token: string | null) => void
       cancelled = true;
       if (id && window.turnstile) window.turnstile.remove(id);
     };
-  }, []);
+  }, [siteKey]);
 
-  if (!turnstileEnabled) return null;
+  if (!siteKey) return null;
   return <div ref={ref} className="flex justify-center" />;
 }

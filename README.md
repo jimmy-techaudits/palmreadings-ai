@@ -193,8 +193,8 @@ Do these in order. Nothing changes for visitors until the nameservers move (step
    npx wrangler d1 migrations apply palmreadings --remote
    ```
 4. **Bot check**: Cloudflare dashboard → Turnstile → Add widget for `palmreadings.ai` (and the
-   `*.workers.dev` host while testing), mode "Managed". Put the site key in `.env` as
-   `PUBLIC_TURNSTILE_SITE_KEY` (it's built into the pages).
+   `*.workers.dev` host while testing), mode "Managed". Put both keys in the Worker's settings:
+   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (the page gets the site key from `/api/config`).
 5. **Secrets** (`npx wrangler secret put NAME` for each), then `npm run deploy` and test everything on the
    `*.workers.dev` address (it is automatically kept out of search engines):
    - Apply the database migrations again whenever `migrations/` changes:
@@ -271,9 +271,10 @@ Limits are skipped on localhost (set `ENFORCE_LIMITS_LOCALLY=true` to test them)
 after two days by the daily cron.
 
 **Turnstile setup:** Cloudflare dashboard → Turnstile → Add widget for `palmreadings.ai` (mode
-"Managed"). Put the site key in `.env` as `PUBLIC_TURNSTILE_SITE_KEY` before building, and the secret
-with `npx wrangler secret put TURNSTILE_SECRET_KEY`. Also set `RATE_LIMIT_SALT` as a secret. To try it
-locally, use Cloudflare's test keys from `.dev.vars.example`.
+"Managed"). Add both keys to the Worker (Settings → Variables and Secrets, type Secret, or
+`wrangler secret put`): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. No rebuild is needed: pages
+read the site key from `/api/config`. Also set `RATE_LIMIT_SALT`. To try it locally, use Cloudflare's
+test keys from `.dev.vars.example`.
 
 ## Payments and the free reading
 

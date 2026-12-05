@@ -9,7 +9,7 @@ import { StepDetails, type PersonDraft } from './components/StepDetails';
 import { StepEmail } from './components/StepEmail';
 import { StepPaywall } from './components/StepPaywall';
 import { StepPhotos } from './components/StepPhotos';
-import { Turnstile, turnstileEnabled } from './components/Turnstile';
+import { Turnstile } from './components/Turnstile';
 import { Button, Stepper } from './components/ui';
 import { ApiError, checkoutStatus, fetchConfig, requestReading, startCheckout, track } from './lib/api';
 import { stripDataUrl } from './lib/image';
@@ -98,7 +98,7 @@ export default function App() {
   useEffect(() => {
     fetchConfig()
       .then(setConfig)
-      .catch(() => setConfig({ prices: { solo: 499, couple: 799 }, freeAvailable: true, payments: 'off' }));
+      .catch(() => setConfig({ prices: { solo: 499, couple: 799 }, freeAvailable: true, payments: 'off', turnstileSiteKey: '' }));
   }, []);
 
   // Back from checkout (or a refresh after it): confirm the payment before showing the next step.
@@ -345,8 +345,8 @@ export default function App() {
               consent={consent}
               marketingConsent={marketingConsent}
               onMarketingConsent={setMarketingConsent}
-              botCheck={<Turnstile key={botKey} onToken={setBotToken} />}
-              botReady={!turnstileEnabled || !!botToken}
+              botCheck={<Turnstile key={botKey} siteKey={config?.turnstileSiteKey ?? ''} onToken={setBotToken} />}
+              botReady={!!config && (!config.turnstileSiteKey || !!botToken)}
               onPhoto={(slot, v) => {
                 setPhotos((prev) => {
                   const next = { ...prev };

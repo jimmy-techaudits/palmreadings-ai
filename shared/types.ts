@@ -248,6 +248,8 @@ export interface SiteConfig {
   freeAvailable: boolean;
   /** "mock" on localhost without Stripe keys: checkout is simulated. */
   payments: 'stripe' | 'mock' | 'off';
+  /** Public Cloudflare Turnstile site key; empty when the bot check is off (local development). */
+  turnstileSiteKey: string;
 }
 
 /** GET /api/checkout/:session */

@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { CONTACT_EMAIL, TURNSTILE_SITE_KEY } from '../site';
+import { CONTACT_EMAIL } from '../site';
 
 const label = 'flex flex-col gap-2 text-base font-medium text-[#e4dcfa]';
 const field =
@@ -78,7 +78,7 @@ const helpIcon = 'flex size-12 flex-none items-center justify-center rounded-ful
         </label>
         <!-- Honeypot for bots; hidden from people and screen readers. -->
         <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] h-0 w-0 opacity-0" />
-        {TURNSTILE_SITE_KEY && <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="dark" data-appearance="interaction-only"></div>}
+        <div id="contact-turnstile" class="flex justify-center"></div>
         <div class="mt-1">
           <button type="submit" class="btn-gold w-full px-6 py-[14px] text-lg">Send message</button>
           <p id="contact-status" role="status" class="text-center text-sm"></p>
@@ -91,7 +91,6 @@ const helpIcon = 'flex size-12 flex-none items-center justify-center rounded-ful
   </section>
 </Base>
 
-{TURNSTILE_SITE_KEY && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 
 <style>
   .field:focus,
@@ -103,6 +102,25 @@ const helpIcon = 'flex size-12 flex-none items-center justify-center rounded-ful
 </style>
 
 <script>
+  // Bot check: the site key comes from /api/config (the TURNSTILE_SITE_KEY setting). Off when there is none.
+  type TurnstileApi = { render: (el: HTMLElement, opts: Record<string, unknown>) => string; reset: () => void };
+  fetch('/api/config')
+    .then((r) => r.json())
+    .then((cfg: { turnstileSiteKey?: string }) => {
+      if (!cfg.turnstileSiteKey) return;
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = () =>
+        (window as unknown as { turnstile: TurnstileApi }).turnstile.render(document.getElementById('contact-turnstile')!, {
+          sitekey: cfg.turnstileSiteKey,
+          theme: 'dark',
+          appearance: 'interaction-only',
+        });
+      document.head.appendChild(s);
+    })
+    .catch(() => {});
+
   const form = document.getElementById('contact-form') as HTMLFormElement;
   const status = document.getElementById('contact-status')!;
   form.addEventListener('submit', async (e) => {

@@ -41,7 +41,7 @@ export default function SavedReadingView() {
       .catch(() => setState('error'));
     fetchConfig()
       .then(setConfig)
-      .catch(() => setConfig({ prices: { solo: 499, couple: 799 }, freeAvailable: false, payments: 'off' }));
+      .catch(() => setConfig({ prices: { solo: 499, couple: 799 }, freeAvailable: false, payments: 'off', turnstileSiteKey: '' }));
   }, [id]);
 
   /** Polls until another request finishes writing the paid part (e.g. after a refresh mid-way). */
