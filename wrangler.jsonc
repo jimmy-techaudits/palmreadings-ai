@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "palmreadings",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Astro builds the static site into dist/. The Worker runs first for every
+  // request (API routes and redirects) and hands everything else to the assets.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true },
+  // Saved readings (D1) and their photos (R2). Create them once with:
+  //   npx wrangler d1 create palmreadings   (then paste the database_id below)
+  //   npx wrangler r2 bucket create palmreadings-photos
+  //   npx wrangler d1 migrations apply palmreadings --remote
+  "d1_databases": [
+    { "binding": "DB", "database_name": "palmreadings", "database_id": "a3ba4b0d-0ede-46b0-928a-5b513232791e", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "palmreadings-photos" }],
+  // Daily photo retention job (see expireOldPhotos in server/store.ts).
+  "triggers": { "crons": ["17 4 * * *"] },
+  // Production settings (local development overrides these with .dev.vars, which can use the mock
+  // provider). Secrets (API keys) go in .dev.vars locally and `wrangler secret put NAME` in production.
+  "vars": {
+    "AI_PROVIDER": "openai",
+    "OBSERVE_MODEL": "gpt-5.6-sol",
+    "INTERPRET_MODEL": "gpt-5.6-sol"
+  },
+  "routes": [
+    { "pattern": "palmreadings.ai", "custom_domain": true },
+    { "pattern": "www.palmreadings.ai", "custom_domain": true },
+    { "pattern": "app.palmreadings.ai", "custom_domain": true }
+  ]
+}

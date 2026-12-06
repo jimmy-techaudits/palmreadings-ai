@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Cloudflare / secrets
+.dev.vars
+.wrangler
+.env
+.astro
+
+# Local AI comparison (photos of real people: never commit)
+test-photos/
+compare-report/
+
+# Agent worktrees (local only)
+.claude/worktrees/

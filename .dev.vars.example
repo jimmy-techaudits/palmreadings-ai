@@ -1,0 +1,47 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+
+# Which model provider to use: mock | anthropic | openai | gemini
+AI_PROVIDER=mock
+
+# Models. OBSERVE_MODEL reads the photos; INTERPRET_MODEL writes the reading. wrangler.jsonc sets both to
+# OpenAI's gpt-5.6-sol for production, and those apply here too unless you set them: when you use
+# anthropic or gemini locally, set both to a model of that provider.
+# OBSERVE_MODEL=
+# INTERPRET_MODEL=
+
+# Models for `npm run compare` (defaults shown):
+# ANTHROPIC_MODEL=claude-opus-5-5
+# OPENAI_MODEL=gpt-5.6-sol
+
+ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+
+# Google Workspace email (contact notifications and reading-link emails). See "Email through Google
+# Workspace" in the README. Leave unset locally: nothing is emailed, contact messages are still saved.
+# GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/.../exec
+# GOOGLE_SCRIPT_SECRET=the same long random string as the script's SECRET property
+
+# Admin page: open on localhost. In production, Cloudflare Access (see README) plus:
+# ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com
+# ACCESS_AUD=the Access application's Audience tag
+# ADMIN_TOKEN=long random string, for scripts
+
+# Payments. Without a Stripe key, checkout is simulated on localhost ("Test mode").
+# STRIPE_SECRET_KEY=sk_test_...
+# STRIPE_WEBHOOK_SECRET=whsec_...
+# PRICE_SOLO_CENTS=499
+# PRICE_COUPLE_CENTS=799
+# Free readings are unlimited locally; set this to test the one-free-reading rule and the paywall:
+# ENFORCE_LIMITS_LOCALLY=true
+
+# Bot protection (Cloudflare Turnstile). Leave unset to skip the check locally.
+# Cloudflare's always-pass test keys, to try the full flow (both are needed):
+# TURNSTILE_SITE_KEY=1x00000000000000000000AA
+# TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Rate limits (defaults shown). Skipped on localhost unless ENFORCE_LIMITS_LOCALLY=true.
+# READINGS_PER_HOUR_PER_IP=5
+# READINGS_PER_DAY_PER_IP=15
+# READINGS_PER_DAY_TOTAL=500
+# RATE_LIMIT_SALT=any-long-random-string
