@@ -4,6 +4,9 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Only palmreadings.ai serves the site: no *.workers.dev address or per-version preview links.
+  "workers_dev": false,
+  "preview_urls": false,
   // Astro builds the static site into dist/. The Worker runs first for every
   // request (API routes and redirects) and hands everything else to the assets.
   "assets": {
