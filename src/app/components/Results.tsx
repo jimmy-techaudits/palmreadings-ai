@@ -87,6 +87,7 @@ export function Results({ saved, onReset, readingId, photos, photosRemoved, mark
   const navItems = useMemo<NavItem[]>(() => {
     const timeline = reading.timeline?.length ? [{ id: 's-timeline', label: 'Life timeline', color: LINE_COLORS.life }] : [];
     return [
+      ...(locked ? [{ id: 's-unlock', label: 'Your full reading', color: '#f6c77f' }] : []),
       { id: 's-glance', label: reading.glance ? 'Life at a glance' : 'At a glance', color: '#f6c77f' },
       ...(timelineFirst ? timeline : []),
       { id: 's-hands', label: 'Your hands', color: '#c9b8f0' },
@@ -94,7 +95,7 @@ export function Results({ saved, onReset, readingId, photos, photosRemoved, mark
       ...(timelineFirst ? [] : timeline),
       ...sections.map((s) => ({ id: `s-${s.id}`, label: s.title, color: lineColor(s.lines) })),
       ...(reading.family && !familyInSection && !locked ? [{ id: 's-family', label: 'Marriage & Family', color: LINE_COLORS.heart }] : []),
-      locked ? { id: 's-unlock', label: 'Your full reading', color: '#f6c77f' } : { id: 's-reflection', label: 'Reflection', color: '#c9b8f0' },
+      ...(locked ? [] : [{ id: 's-reflection', label: 'Reflection', color: '#c9b8f0' }]),
     ];
   }, [reading, sections, compare, familyInSection, timelineFirst, locked]);
   const active = useActiveSection(navItems);
@@ -106,12 +107,16 @@ export function Results({ saved, onReset, readingId, photos, photosRemoved, mark
       <ReadingHero eyebrow={`${mode === 'couple' ? 'Couples Compatibility' : FOCUS_LABELS[focus]} · ${who}`} headline={reading.headline} summary={reading.summary} />
 
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-start gap-10 px-4 pb-24 pt-6 sm:px-8 print:block">
-        <SideNav items={navItems} active={active} />
+        <SideNav items={navItems} active={active} belowBar={!!locked} />
 
-        <div className="min-w-0 flex-[999_1_560px]">
+        {/* On a preview, jumps to a section stop below the unlock bar. */}
+        <div className={`min-w-0 flex-[999_1_560px] ${locked ? '[&_section]:scroll-mt-24' : ''}`}>
           <div className="flex flex-col gap-7">
             {reading.sample && <SampleBanner />}
             {readingId && <PrivateLink />}
+
+            {/* On a preview the offer comes before the free part, and a bar at the top keeps it in reach once scrolled past. */}
+            {locked && <UnlockCard titles={lockedTitles} hasTimeline={mode === 'solo'} {...locked} />}
 
             {reading.glance ? (
               <LifeAtAGlance
@@ -150,8 +155,6 @@ export function Results({ saved, onReset, readingId, photos, photosRemoved, mark
                 />
               );
             })}
-
-            {locked && <UnlockCard titles={lockedTitles} hasTimeline={mode === 'solo'} {...locked} />}
 
             {reading.family && !familyInSection && !locked && (
               <section id="s-family" className={CARD}>
@@ -435,9 +438,30 @@ function UnlockCard({
     } catch (e) {
       setFailed(e instanceof Error ? e.message : 'We could not start the checkout. Please try again.');
       setBusy(false);
+      // Started from the top bar: bring the card (and its message) into view.
+      document.getElementById('s-unlock')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
   const items = [...titles, ...(hasTimeline ? ['Your life timeline'] : []), 'Personal reflection and mantra'];
+  const label = payments === 'off' ? 'Unlocking is coming soon' : `Unlock your full reading · ${formatPrice(price)}`;
+
+  // The bar at the top of the screen shows once the card has scrolled up out of view.
+  const card = useRef<HTMLElement>(null);
+  const [scrolledPast, setScrolledPast] = useState(false);
+  const writing = status?.state === 'writing';
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return setScrolledPast(false);
+    // A scroll check rather than an IntersectionObserver: a jump from below the card to above it never "intersects".
+    const check = () => setScrolledPast(el.getBoundingClientRect().bottom < 0);
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [writing]);
 
   if (status?.state === 'writing') {
     return (
@@ -455,54 +479,75 @@ function UnlockCard({
   }
 
   return (
-    <section id="s-unlock" className="scroll-mt-6 overflow-hidden rounded-card-lg border border-gold-400/40 bg-[linear-gradient(160deg,rgba(40,22,84,0.8),rgba(14,10,34,0.85))] shadow-panel">
-      <div className="p-6 sm:p-9">
-        <p className="eyebrow">Your full reading</p>
-        <h2 className="mt-2 font-display text-[clamp(28px,3vw,36px)] font-medium leading-tight text-white">
-          There’s more in your <em className="accent">hands</em>
-        </h2>
-        <p className="mt-3 max-w-[620px] text-base text-ink-muted">
-          Unlock the rest of this reading: every section written from your own lines, with the timeline and the paths that fit you. It opens right here, on
-          this page.
-        </p>
-
-        {status?.state === 'error' && (
-          <div role="alert" className="mt-6 rounded-card-sm border border-[#f28ba8]/35 bg-[#f28ba8]/[0.08] px-4 py-3 text-base text-[#ffd0dc]">
-            {status.message}{' '}
-            <button type="button" onClick={status.onRetry} className="font-medium text-white underline underline-offset-4">
-              Try again
-            </button>
-          </div>
-        )}
-
-        <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
-          {items.map((t) => (
-            <li key={t} className="flex items-center gap-3 rounded-card-sm border border-lavender-300/12 bg-[rgba(6,6,15,0.45)] px-4 py-3 text-base text-ink-soft">
-              <Lock size={16} className="shrink-0 text-gold-400" aria-hidden="true" />
-              {t}
-            </li>
-          ))}
-        </ul>
-
-        {failed && (
-          <p role="alert" className="mt-5 text-base text-[#ffb3c1]">
-            {failed}
+    <>
+      <section ref={card} id="s-unlock" className="scroll-mt-20 overflow-hidden rounded-card-lg border border-gold-400/40 bg-[linear-gradient(160deg,rgba(40,22,84,0.8),rgba(14,10,34,0.85))] shadow-panel">
+        <div className="p-6 sm:p-9">
+          <p className="eyebrow">Your full reading</p>
+          <h2 className="mt-2 font-display text-[clamp(28px,3vw,36px)] font-medium leading-tight text-white">
+            There’s more in your <em className="accent">hands</em>
+          </h2>
+          <p className="mt-3 max-w-[620px] text-base text-ink-muted">
+            Unlock the rest of this reading: every section written from your own lines, with the timeline and the paths that fit you. It opens right here, on
+            this page. Your free preview continues below.
           </p>
-        )}
-        <Button onClick={unlock} disabled={busy || payments === 'off'} className="mt-7 w-full sm:w-auto">
-          {busy ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : <Lock size={18} aria-hidden="true" />}
-          {payments === 'off' ? 'Unlocking is coming soon' : `Unlock your full reading · ${formatPrice(price)}`}
-        </Button>
-        <p className="mt-3 text-sm text-ink-subtle">
-          {payments === 'mock' ? <strong className="text-gold-300">Test mode: no real payment is taken. </strong> : 'One-time payment, processed securely by Stripe. '}
-          See our{' '}
-          <a href="/refund-policy/" className="text-gold-400 underline underline-offset-4">
-            Refund Policy
-          </a>
-          .
-        </p>
-      </div>
-    </section>
+
+          {status?.state === 'error' && (
+            <div role="alert" className="mt-6 rounded-card-sm border border-[#f28ba8]/35 bg-[#f28ba8]/[0.08] px-4 py-3 text-base text-[#ffd0dc]">
+              {status.message}{' '}
+              <button type="button" onClick={status.onRetry} className="font-medium text-white underline underline-offset-4">
+                Try again
+              </button>
+            </div>
+          )}
+
+          <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
+            {items.map((t) => (
+              <li key={t} className="flex items-center gap-3 rounded-card-sm border border-lavender-300/12 bg-[rgba(6,6,15,0.45)] px-4 py-3 text-base text-ink-soft">
+                <Lock size={16} className="shrink-0 text-gold-400" aria-hidden="true" />
+                {t}
+              </li>
+            ))}
+          </ul>
+
+          {failed && (
+            <p role="alert" className="mt-5 text-base text-[#ffb3c1]">
+              {failed}
+            </p>
+          )}
+          <Button onClick={unlock} disabled={busy || payments === 'off'} className="mt-7 w-full sm:w-auto">
+            {busy ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : <Lock size={18} aria-hidden="true" />}
+            {label}
+          </Button>
+          <p className="mt-3 text-sm text-ink-subtle">
+            {payments === 'mock' ? <strong className="text-gold-300">Test mode: no real payment is taken. </strong> : 'One-time payment, processed securely by Stripe. '}
+            See our{' '}
+            <a href="/refund-policy/" className="text-gold-400 underline underline-offset-4">
+              Refund Policy
+            </a>
+            .
+          </p>
+        </div>
+      </section>
+
+      {scrolledPast && (
+        <div
+          role="region"
+          aria-label="Unlock your full reading"
+          className="fixed inset-x-0 top-0 z-40 animate-[slide-down_0.25s_ease-out] border-b border-gold-400/35 bg-[rgba(14,10,34,0.94)] shadow-2xl shadow-black/50 backdrop-blur-md print:hidden"
+        >
+          <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-8">
+            <a href="#s-unlock" onClick={(e) => jump(e, 's-unlock')} className="hidden min-w-0 flex-1 sm:block">
+              <span className="block font-display text-[13px] tracking-[0.12em] text-gold-400">YOUR FULL READING</span>
+              <span className="block truncate text-[15px] text-ink-soft">{items.length} more sections written from your hands</span>
+            </a>
+            <Button onClick={unlock} disabled={busy || payments === 'off'} className="w-full !px-5 !py-2.5 !text-base sm:w-auto">
+              {busy ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />}
+              {label}
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -745,11 +790,11 @@ function jump(e: MouseEvent, id: string) {
 }
 
 /** Desktop: the "Your reading" card on the left, which stays in view while the reading scrolls. */
-function SideNav({ items, active }: { items: NavItem[]; active?: string }) {
+function SideNav({ items, active, belowBar }: { items: NavItem[]; active?: string; belowBar?: boolean }) {
   return (
     <nav
       aria-label="Your reading"
-      className="sticky top-6 hidden max-h-[calc(100vh-3rem)] max-w-[260px] min-w-0 flex-[1_1_220px] overflow-y-auto rounded-card border border-lavender-300/14 bg-[rgba(20,16,44,0.55)] px-2.5 py-5 lg:block print:hidden"
+      className={`sticky ${belowBar ? 'top-24 max-h-[calc(100vh-7.5rem)]' : 'top-6 max-h-[calc(100vh-3rem)]'} hidden max-w-[260px] min-w-0 flex-[1_1_220px] overflow-y-auto rounded-card border border-lavender-300/14 bg-[rgba(20,16,44,0.55)] px-2.5 py-5 lg:block print:hidden`}
     >
       <p className="mx-3 mb-2.5 font-display text-[15px] tracking-[0.12em] text-gold-400">Your reading</p>
       <ul>
