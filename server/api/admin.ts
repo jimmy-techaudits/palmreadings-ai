@@ -7,7 +7,10 @@ import {
   listMessages,
   listPurchases,
   listSubscribers,
+  LOCATION_PERIODS,
+  locations,
   PAGE,
+  type LocationPeriod,
   searchReadings,
   setMessageHandled,
   setUnsubscribed,
@@ -33,6 +36,28 @@ export async function handleAdminApi(request: Request, env: Env, path: string): 
 
   if (route === 'me' && method === 'GET') return Response.json({ user }, { headers: HEADERS });
   if (route === 'stats' && method === 'GET') return Response.json(await stats(env), { headers: HEADERS });
+  if (route === 'locations' && method === 'GET') {
+    const asked = url.searchParams.get('period') as LocationPeriod | null;
+    const period = asked && LOCATION_PERIODS.includes(asked) ? asked : '30d';
+    const rows = await locations(env, period);
+    if (url.searchParams.get('format') === 'csv') {
+      const csv = rows.map((r) => ({
+        country: r.country ?? 'unknown',
+        state: r.region ?? '',
+        readings: r.readings,
+        sales: r.sales,
+        revenue_usd: (r.revenue / 100).toFixed(2),
+      }));
+      return new Response(toCsv(csv), {
+        headers: {
+          ...HEADERS,
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': `attachment; filename="palmreadings-locations-${period}-${new Date().toISOString().slice(0, 10)}.csv"`,
+        },
+      });
+    }
+    return Response.json({ period, rows }, { headers: HEADERS });
+  }
   if (route === 'messages' && method === 'GET') return page(await listMessages(env, url));
   if (route === 'purchases' && method === 'GET') return page(await listPurchases(env, url));
   if (route === 'feedback' && method === 'GET') return page(await listFeedback(env, url));

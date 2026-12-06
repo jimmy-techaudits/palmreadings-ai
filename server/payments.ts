@@ -95,13 +95,16 @@ export interface Purchase {
   email: string | null;
   paid_at: string | null;
   used_at: string | null;
+  country: string | null;
+  region: string | null;
 }
 
 export async function createPurchase(env: Env, p: Omit<Purchase, 'paid_at' | 'used_at' | 'email'>) {
   await env.DB.prepare(
-    `INSERT INTO purchases (session_id, created_at, kind, mode, focus, reading_id, amount_cents, success_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO purchases (session_id, created_at, kind, mode, focus, reading_id, amount_cents, success_url, country, region)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(p.session_id, new Date().toISOString(), p.kind, p.mode, p.focus, p.reading_id, p.amount_cents, p.success_url)
+    .bind(p.session_id, new Date().toISOString(), p.kind, p.mode, p.focus, p.reading_id, p.amount_cents, p.success_url, p.country, p.region)
     .run();
 }
 

@@ -1,13 +1,14 @@
-// The admin page at /admin/: stats, contact messages, subscribers, purchases, feedback and readings.
+// The admin page at /admin/: stats, customer locations, contact messages, subscribers, purchases, feedback and readings.
 // Protected by Cloudflare Access in production; every request is checked again by the Worker.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Check, Download, ExternalLink, Loader2, Mail, RefreshCw, Search, Trash2 } from 'lucide-react';
 
 type Row = Record<string, unknown>;
-type Tab = 'overview' | 'messages' | 'subscribers' | 'purchases' | 'feedback' | 'readings';
+type Tab = 'overview' | 'locations' | 'messages' | 'subscribers' | 'purchases' | 'feedback' | 'readings';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'locations', label: 'Locations' },
   { id: 'messages', label: 'Messages' },
   { id: 'subscribers', label: 'Subscribers' },
   { id: 'purchases', label: 'Purchases' },
@@ -72,6 +73,7 @@ export default function AdminApp() {
           </nav>
           <div className="mt-8">
             {tab === 'overview' && <Overview onOpen={setTab} />}
+            {tab === 'locations' && <Locations />}
             {tab === 'messages' && <Messages />}
             {tab === 'subscribers' && <Subscribers />}
             {tab === 'purchases' && <Purchases />}
@@ -249,6 +251,162 @@ function Breakdown({ title, rows }: { title: string; rows: { label: string; n: n
         {!rows.length && <li className="text-ink-subtle">No readings yet.</li>}
       </ul>
     </div>
+  );
+}
+
+// ---------- Locations ----------
+
+type LocationPeriod = '30d' | '90d' | 'this-year' | 'last-year' | 'all';
+interface LocationRow {
+  country: string | null;
+  region: string | null;
+  readings: number;
+  sales: number;
+  revenue: number;
+}
+
+const LOCATION_PERIODS: { id: LocationPeriod; label: string }[] = [
+  { id: '30d', label: 'Last 30 days' },
+  { id: '90d', label: 'Last 90 days' },
+  { id: 'this-year', label: 'This year' },
+  { id: 'last-year', label: 'Last year' },
+  { id: 'all', label: 'All time' },
+];
+
+const US_STATES: Record<string, string> = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut',
+  DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois',
+  IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland',
+  MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana',
+  NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York',
+  NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania',
+  RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah',
+  VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+};
+
+const countryNames = (() => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' });
+  } catch {
+    return null;
+  }
+})();
+const countryName = (code: string) => countryNames?.of(code) ?? code;
+
+function sumRows(rows: LocationRow[]) {
+  return rows.reduce((t, r) => ({ readings: t.readings + r.readings, sales: t.sales + r.sales, revenue: t.revenue + r.revenue }), {
+    readings: 0,
+    sales: 0,
+    revenue: 0,
+  });
+}
+
+function Locations() {
+  const [period, setPeriod] = useState<LocationPeriod>('30d');
+  const [rows, setRows] = useState<LocationRow[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setRows(null);
+    setError('');
+    api<{ rows: LocationRow[] }>(`locations?period=${period}`)
+      .then((r) => setRows(r.rows))
+      .catch((e: Error) => setError(e.message));
+  }, [period]);
+
+  const us = (rows ?? []).filter((r) => r.country === 'US');
+  const states = us.filter((r) => r.region).map((r) => ({ ...r, label: US_STATES[r.region!] ?? r.region! }));
+  const usNoState = sumRows(us.filter((r) => !r.region));
+  const countries = (rows ?? []).filter((r) => r.country && r.country !== 'US').map((r) => ({ ...r, label: countryName(r.country!) }));
+  const unknown = sumRows((rows ?? []).filter((r) => !r.country));
+  const usTotal = sumRows(us);
+  const intlTotal = sumRows(countries);
+
+  return (
+    <div className="space-y-8">
+      <p className="max-w-3xl text-ink-soft">
+        Where customers were when they made a reading or started a checkout, from Cloudflare’s IP lookup (approximate, and a VPN shows
+        the VPN’s location). Sales and revenue count paid checkouts only. Tracking started in December 2026.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {LOCATION_PERIODS.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => setPeriod(p.id)}
+            aria-pressed={period === p.id}
+            className={`min-h-11 rounded-full px-5 text-base transition ${period === p.id ? 'bg-gold-400 font-medium text-plum-900' : 'border border-lavender-300/20 text-ink-soft hover:bg-white/5 hover:text-white'}`}
+          >
+            {p.label}
+          </button>
+        ))}
+        <a href={`/api/admin/locations?period=${period}&format=csv`} className="btn-ghost ml-auto inline-flex items-center gap-2 px-5 py-2.5 text-base">
+          <Download size={18} /> Download CSV
+        </a>
+      </div>
+
+      {error ? (
+        <p className="text-[#ffb3c1]">{error}</p>
+      ) : !rows ? (
+        <Spinner />
+      ) : (
+        <>
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))]">
+            <TotalCard title="United States" t={usTotal} />
+            <TotalCard title="Outside the US" t={intlTotal} />
+          </div>
+
+          <LocationTable title="United States by state" first="State" rows={states} empty="No US customers in this period." />
+          {usNoState.readings + usNoState.sales > 0 && (
+            <p className="text-sm text-ink-subtle">
+              Plus {usNoState.readings} reading{usNoState.readings === 1 ? '' : 's'} and {usNoState.sales} sale{usNoState.sales === 1 ? '' : 's'} in the US
+              where the state wasn’t available.
+            </p>
+          )}
+
+          <LocationTable title="Outside the US by country" first="Country" rows={countries} empty="No international customers in this period." />
+
+          {unknown.readings + unknown.sales > 0 && (
+            <p className="text-sm text-ink-subtle">
+              Location unknown: {unknown.readings} reading{unknown.readings === 1 ? '' : 's'}, {unknown.sales} sale{unknown.sales === 1 ? '' : 's'} (
+              {money(unknown.revenue)}). These are from before tracking started, or from connections with no known location.
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TotalCard({ title, t }: { title: string; t: { readings: number; sales: number; revenue: number } }) {
+  return (
+    <div className="panel p-5">
+      <p className="eyebrow">{title}</p>
+      <p className="mt-2 font-display text-3xl text-white">{money(t.revenue)}</p>
+      <p className="text-sm text-ink-subtle">
+        {t.sales} sale{t.sales === 1 ? '' : 's'} · {t.readings} reading{t.readings === 1 ? '' : 's'}
+      </p>
+    </div>
+  );
+}
+
+function LocationTable({ title, first, rows, empty }: { title: string; first: string; rows: (LocationRow & { label: string })[]; empty: string }) {
+  return (
+    <section>
+      <h2 className="mb-3 font-display text-2xl text-white">{title}</h2>
+      {rows.length ? (
+        <Table head={[first, 'Readings', 'Sales', 'Revenue']}>
+          {rows.map((r) => (
+            <tr key={`${r.country}-${r.region}`}>
+              <td className={`${td} text-white`}>{r.label}</td>
+              <td className={td}>{r.readings}</td>
+              <td className={td}>{r.sales}</td>
+              <td className={td}>{money(r.revenue)}</td>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <p className="text-ink-muted">{empty}</p>
+      )}
+    </section>
   );
 }
 

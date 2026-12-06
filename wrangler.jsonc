@@ -30,11 +30,10 @@
     "AI_PROVIDER": "openai",
     "OBSERVE_MODEL": "gpt-5.6-sol",
     "INTERPRET_MODEL": "gpt-5.6-sol"
-  }
-  // After the DNS moves to Cloudflare, add:
-  // "routes": [
-  //   { "pattern": "palmreadings.ai", "custom_domain": true },
-  //   { "pattern": "www.palmreadings.ai", "custom_domain": true },
-  //   { "pattern": "app.palmreadings.ai", "custom_domain": true }
-  // ]
+  },
+  "routes": [
+    { "pattern": "palmreadings.ai", "custom_domain": true },
+    { "pattern": "www.palmreadings.ai", "custom_domain": true },
+    { "pattern": "app.palmreadings.ai", "custom_domain": true }
+  ]
 }

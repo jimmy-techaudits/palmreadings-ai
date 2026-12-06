@@ -124,6 +124,61 @@ export async function stats(env: Env) {
   };
 }
 
+export type LocationPeriod = '30d' | '90d' | 'this-year' | 'last-year' | 'all';
+export const LOCATION_PERIODS: LocationPeriod[] = ['30d', '90d', 'this-year', 'last-year', 'all'];
+
+/** Start (inclusive) and end (exclusive) of a period, as ISO strings. Calendar years are UTC. */
+function periodBounds(period: LocationPeriod, now = new Date()): [string, string] {
+  const year = now.getUTCFullYear();
+  const end = '9999';
+  if (period === '30d') return [new Date(now.getTime() - 30 * 86_400_000).toISOString(), end];
+  if (period === '90d') return [new Date(now.getTime() - 90 * 86_400_000).toISOString(), end];
+  if (period === 'this-year') return [`${year}-01-01`, end];
+  if (period === 'last-year') return [`${year - 1}-01-01`, `${year}-01-01`];
+  return ['', end];
+}
+
+export interface LocationRow {
+  country: string | null;
+  region: string | null;
+  readings: number;
+  sales: number;
+  revenue: number;
+}
+
+/**
+ * Readings (free and paid) and paid sales by country, and by state within the US. Location is where the
+ * visitor was when the reading was made or the checkout started. Rows with no country predate tracking.
+ */
+export async function locations(env: Env, period: LocationPeriod): Promise<LocationRow[]> {
+  const [from, to] = periodBounds(period);
+  const [readings, sales] = await Promise.all([
+    env.DB.prepare('SELECT country, region, COUNT(*) AS n FROM readings WHERE created_at >= ? AND created_at < ? GROUP BY country, region')
+      .bind(from, to)
+      .all<{ country: string | null; region: string | null; n: number }>(),
+    env.DB.prepare(
+      `SELECT country, region, COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS cents FROM purchases
+       WHERE paid_at IS NOT NULL AND paid_at >= ? AND paid_at < ? GROUP BY country, region`,
+    )
+      .bind(from, to)
+      .all<{ country: string | null; region: string | null; n: number; cents: number }>(),
+  ]);
+  const rows = new Map<string, LocationRow>();
+  const row = (country: string | null, region: string | null) => {
+    const key = `${country ?? ''}|${region ?? ''}`;
+    let r = rows.get(key);
+    if (!r) rows.set(key, (r = { country, region, readings: 0, sales: 0, revenue: 0 }));
+    return r;
+  };
+  for (const r of readings.results) row(r.country, r.region).readings += r.n;
+  for (const r of sales.results) {
+    const out = row(r.country, r.region);
+    out.sales += r.n;
+    out.revenue += r.cents;
+  }
+  return [...rows.values()].sort((a, b) => b.revenue - a.revenue || b.readings - a.readings);
+}
+
 export async function listMessages(env: Env, url: URL) {
   return (
     await env.DB.prepare('SELECT * FROM contact_messages ORDER BY created_at DESC LIMIT ? OFFSET ?')

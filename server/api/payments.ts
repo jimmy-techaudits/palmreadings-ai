@@ -4,6 +4,7 @@ import { FOCUS_LABELS } from '../../shared/plan';
 import { READING_ID_RE, type CheckoutStatus, type Focus, type Mode, type SiteConfig, type StreamEvent } from '../../shared/types';
 import { sendPaidReadingEmail } from '../email';
 import type { Env } from '../env';
+import { placeOf } from '../geo';
 import { confirmPaid, createPurchase, ensureVisitor, freeAvailable, getPurchase, markPaid, prices, unsubscribe } from '../payments';
 import { writeFull } from '../pipeline';
 import { getProvider } from '../providers';
@@ -67,7 +68,7 @@ export async function handleCheckout(request: Request, env: Env): Promise<Respon
     cancelUrl,
     metadata: { kind, mode, focus, reading_id: readingId ?? '' },
   });
-  await createPurchase(env, { session_id: session.id, kind, mode, focus, reading_id: readingId, amount_cents: amount, success_url: successUrl });
+  await createPurchase(env, { session_id: session.id, kind, mode, focus, reading_id: readingId, amount_cents: amount, success_url: successUrl, ...placeOf(request) });
   return Response.json({ url: session.url }, { headers: NO_STORE });
 }
 

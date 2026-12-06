@@ -5,6 +5,7 @@ import { addSubscriber, confirmPaid, ensureVisitor, freeAvailable, markUsed, rec
 import { runReading } from '../pipeline';
 import { getProvider } from '../providers';
 import { checkLimits, clientIp, READING_LIMITS, verifyTurnstile } from '../protect';
+import { placeOf } from '../geo';
 import { saveReading } from '../store';
 import { validateRequest } from '../validate';
 
@@ -86,7 +87,7 @@ export async function handleReading(request: Request, env: Env, ctx: ExecutionCo
             const id = await saveReading(env, body, reading, observations, provider.name, {
               tier: paid ? 'full' : 'preview',
               amountCents: paid ? paid.amount_cents : null,
-            });
+            }, placeOf(request));
             const link = `${origin}/r/${id}/`;
             if (paid) {
               await markUsed(env, paid.session_id, id);

@@ -1,5 +1,6 @@
 import type { PersonObservation, Reading, ReadingRequest, ReadingTier, SavedReadingData, SlotId } from '../shared/types';
 import type { Env } from './env';
+import type { Place } from './geo';
 
 export function newReadingId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -31,6 +32,7 @@ export async function saveReading(
   observations: PersonObservation[],
   provider: string,
   payment: { tier: ReadingTier; amountCents: number | null },
+  place: Place,
 ): Promise<string> {
   const id = newReadingId();
   await Promise.all(
@@ -59,8 +61,8 @@ export async function saveReading(
 
   await env.DB.prepare(
     `INSERT INTO readings (id, created_at, last_viewed_at, mode, focus, include_family, provider, age_band, dominant_hand, element,
-       marriages, children, curious, marketing_consent, marketing_consent_at, tier, paid_at, amount_cents, data)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       marriages, children, curious, marketing_consent, marketing_consent_at, tier, paid_at, amount_cents, country, region, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -81,6 +83,8 @@ export async function saveReading(
       data.tier,
       data.paidAt,
       payment.amountCents,
+      place.country,
+      place.region,
       JSON.stringify(data),
     )
     .run();
