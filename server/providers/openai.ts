@@ -16,13 +16,17 @@ export function openaiProvider(env: Env): Provider {
         model,
         instructions: req.system,
         max_output_tokens: req.maxTokens,
+        // Reading fine lines from photos benefits from more thought, as with the Anthropic provider.
+        ...(req.step === 'observe' ? { reasoning: { effort: 'high' as const } } : {}),
         input: [
           {
             role: 'user',
             content: req.parts.map((p) =>
               p.type === 'text'
                 ? { type: 'input_text' as const, text: p.text }
-                : { type: 'input_image' as const, image_url: `data:image/jpeg;base64,${p.data}`, detail: 'high' as const },
+                : // "original" keeps the full ~1600px the browser sends. "high" scales photos down (to about 768px
+                  // on the short side on earlier models), which can lose the fine lines on the palm edge.
+                  { type: 'input_image' as const, image_url: `data:image/jpeg;base64,${p.data}`, detail: 'original' as const },
             ),
           },
         ],

@@ -97,7 +97,7 @@ export const RULEBOOK = `
 ## Children lines: fine vertical lines rising from relationship lines
 - Each clear vertical line = a potential child or a deep nurturing bond. Strong lines are often read as boys, finer lines as girls (offer only as folklore, lightly).
 - Count potential children = clear vertical lines; give a small range when some lines are faint.
-- No visible lines: not an absence of children. Use "?" and say the lines are too fine to read in this photo; nurturing may come in many forms.
+- No children lines counted: not an absence of children. Use "?". If the side photo's check lists children_lines as unreadable, the photo could not show them: say so. Otherwise none show on this hand: say that, and that traditionally this does not rule children out; nurturing may come in many forms.
 
 ## Money and success (traditional associations)
 - Clear fate line: steady build through one path or employer. Faint or absent fate line: self-made, income from several sources.

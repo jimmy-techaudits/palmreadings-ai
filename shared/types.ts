@@ -41,6 +41,11 @@ export interface ReadingRequest {
   email?: string;
   /** Cloudflare Turnstile token. */
   turnstileToken?: string;
+  /**
+   * The person saw which lines their photos couldn't show and chose to go ahead with them anyway:
+   * only photos that can't be read at all are sent back.
+   */
+  acceptPhotoLimits?: boolean;
 }
 
 // ---------- Stage 1: what the model observed in the photos ----------
@@ -80,9 +85,19 @@ export interface HandObservation {
   notes: string;
 }
 
+/** Features a photo is checked for before a reading is written. */
+export const PHOTO_FEATURES = ['heart', 'head', 'life', 'fate', 'relationship_lines', 'children_lines'] as const;
+export type PhotoFeature = (typeof PHOTO_FEATURES)[number];
+
 export interface PhotoCheck {
   slot: string;
   usable: boolean;
+  /**
+   * Features this photo should show but that the photo itself kept from being read (blur, glare,
+   * shadow, angle, distance, cropping). Not features that are simply faint or absent on the hand.
+   * Missing on readings made before Dec 2026.
+   */
+  unreadable?: PhotoFeature[];
   issue: string;
 }
 
@@ -207,11 +222,21 @@ export interface Reading {
 
 // ---------- Streaming protocol (newline-delimited JSON) ----------
 
+export interface PhotoIssue {
+  slot: string;
+  reason: string;
+  soft?: boolean;
+}
+
 export type Stage = 'observing' | 'interpreting' | 'writing_full';
 
 export type StreamEvent =
   | { type: 'stage'; stage: Stage }
-  | { type: 'photo_issues'; issues: { slot: string; reason: string }[] }
+  /**
+   * Photos to retake before a reading is written. `soft` issues are photos that can be read but don't
+   * show some lines clearly; the person may go ahead anyway (acceptPhotoLimits). Hard issues can't.
+   */
+  | { type: 'photo_issues'; issues: PhotoIssue[] }
   | { type: 'observations'; observations: PersonObservation[] }
   /** id is the saved reading's private-link id, or null if saving failed. */
   | { type: 'reading'; reading: Reading; id: string | null }

@@ -9,7 +9,8 @@ Rules:
 - Use the physical landmarks named in the schema (fingers, thumb, wrist, palm edge).
 - Merge palm and side views of the same hand into one hand entry.
 - Side views show the outer palm edge below the little finger: count relationship lines and children lines there carefully.
-- Also judge each photo: mark it unusable only if it is not a human hand, shows the wrong view, or is too blurry, dark, small, or obstructed to read the major lines. Minor imperfections are fine.`;
+- Also judge each photo: mark it unusable only if it is not a human hand, shows the wrong view, or is too blurry, dark, small, or obstructed to read the major lines. Minor imperfections are fine.
+- Separately, list in "unreadable" every feature the photo is meant to show but does not show well enough to read because of the photo itself (focus, resolution, light, glare, angle, distance, cropping). Keep two things apart: a line you can see is faint, short or missing on the hand is an observation (record it in the hand); a line you cannot make out because the photo is soft, dark or badly angled is a photo problem (list it). When you list something, say in "issue" how to retake the photo.`;
 
 export function observeUserText(slotLabels: string[]): string {
   return `Photos are labelled before each image: ${slotLabels.join(', ')}. Describe each hand following the schema.`;
@@ -33,7 +34,7 @@ Rules:
 - Be specific to these hands. Avoid generic statements that would fit anyone.
 - Not everything is flattering. Each section's tension names a real challenge, contradiction or trade-off from the features, and section names should be accurate rather than complimentary. Sensitivity can sit beside ambition; a self-made path can include years of uncertainty.
 - Stay consistent with the observations. Never describe a faint, short or unclear line as strong, deep or long, and never let a section contradict another or the timeline.
-- If a feature an answer depends on was not visible, say it cannot be assessed from these photos and mark it "not_assessable". Never invent a feature or a number to give a more exciting answer.
+- If a feature an answer depends on could not be seen because of the photo (each photo check lists these in "unreadable"), say it cannot be assessed from these photos and mark it "not_assessable". A line that was seen to be faint, short or absent on the hand is not a photo problem: read it with the rulebook (for example, a faint or absent fate line means a self-made path) and mark how clearly it was seen. Never invent a feature or a number to give a more exciting answer.
 - Keep it tight. No opening filler ("Your palm is a map of who you are…"), no point repeated in a later section.
 - No scores, percentages or numeric ratings, and no health, lifespan or addiction claims of any kind.
 - Write in second person ("you"), warm but honest. Short paragraphs. No headings inside section bodies except where a section's instructions ask for bold lead-ins.
@@ -66,7 +67,7 @@ function peopleText(ctx: ReadingContext): string {
 function extras(ctx: ReadingContext, familyPart: 'numbers' | 'explanations'): string {
   const family = ctx.includeFamily
     ? familyPart === 'numbers'
-      ? `\nThe person opted in to marriage and children predictions. Fill "family" from the relationship and children lines (rulebook), using the dominant hand's side view: give the count as a number or small range, honest confidence and visibility, and a one-sentence summary. If the lines were not readable, use "?" with visibility "not_assessable" and say so in the summary.`
+      ? `\nThe person opted in to marriage and children predictions. Fill "family" from the relationship and children lines (rulebook), using the dominant hand's side view: give the count as a number or small range, honest confidence and visibility, and a one-sentence summary. Each photo's check lists in "unreadable" what the photo itself could not show. Use "?" with visibility "not_assessable" only when the lines an answer needs are listed there (or the side photo was unusable), and say so in the summary. If the edge could be read and simply shows no such lines, use "?" with the edge's visibility ("clear" or "faint") and say in the summary that none show on this hand.`
       : `\nExplain the marriage and children numbers already given (do not change them) in "family", and give the timing.`
     : `\nMarriage and children predictions were not requested (no side photo), so do not predict numbers of marriages or children anywhere.`;
   const age = ctx.people.some((p) => p.age) ? ' Use their age with the timing scale to say which phases are past, present and ahead.' : '';

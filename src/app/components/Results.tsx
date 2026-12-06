@@ -258,6 +258,17 @@ function countLabel(range: string, one: string, many: string) {
   return range.trim() === '1' ? one : many;
 }
 
+/**
+ * "?" means no lines were counted: either the photo couldn't show them ("unreadable"), or the edge
+ * was readable and none show on this hand ("none"). Older readings without visibility are unreadable.
+ */
+function familyState(p: FamilyPrediction): 'count' | 'unreadable' | 'none' {
+  if (p.visibility === 'not_assessable') return 'unreadable';
+  if (p.range.trim() === '?') return p.visibility ? 'none' : 'unreadable';
+  return 'count';
+}
+const NONE_SHOWN = 'None show on this hand';
+
 interface GlanceCardData {
   key: string;
   topic: Curious | 'life_path';
@@ -294,9 +305,11 @@ function LifeAtAGlance({
   const fromItem = (g: GlanceItem) => ({ value: g.answer, note: g.detail, summary: g.summary, seen: g.visibility });
   const fromFamily = (p: FamilyPrediction | undefined, one: string, many: string): Pick<GlanceCardData, 'value' | 'big' | 'note' | 'summary' | 'seen'> =>
     p
-      ? p.range.trim() === '?' || p.visibility === 'not_assessable'
-        ? { value: 'Can’t read from these photos', note: 'The lines were too fine to see clearly.', seen: 'not_assessable' }
-        : { value: `${p.range} ${countLabel(p.range, one, many).toLowerCase()}`, big: true, note: `${capFirst(p.confidence)} confidence`, summary: p.summary, seen: p.visibility }
+      ? familyState(p) === 'unreadable'
+        ? { value: 'Can’t read from these photos', note: 'The photo couldn’t show these lines clearly.', seen: 'not_assessable' }
+        : familyState(p) === 'none'
+          ? { value: NONE_SHOWN, note: 'No lines to count on the palm edge.', summary: p.summary, seen: p.visibility }
+          : { value: `${p.range} ${countLabel(p.range, one, many).toLowerCase()}`, big: true, note: `${capFirst(p.confidence)} confidence`, summary: p.summary, seen: p.visibility }
       : { value: 'Not included', note: 'Needs a photo of the side of your hand. Start a new reading to add it.' };
 
   const cards: GlanceCardData[] = [
@@ -402,7 +415,7 @@ function FamilyCards({ family }: { family: NonNullable<Reading['family']> }) {
           >
             <span className="text-xs uppercase tracking-[0.12em] text-gold-400">{label}</span>
             <span className="font-display text-[26px] leading-[1.15] text-white print-dark">
-              {p.range} {countLabel(p.range, one, many)}
+              {familyState(p) === 'unreadable' ? 'Can’t read' : familyState(p) === 'none' ? NONE_SHOWN : `${p.range} ${countLabel(p.range, one, many)}`}
             </span>
             {p.summary && <span className="text-[15px] leading-snug text-ink-soft">{p.summary}</span>}
             {p.visibility && (
@@ -706,12 +719,13 @@ function FamilyDetails({ family }: { family: NonNullable<Reading['family']> }) {
 }
 
 function Prediction({ label, p, one, many }: { label: string; p: FamilyPrediction; one: string; many: string }) {
-  const unreadable = p.range.trim() === '?' || p.visibility === 'not_assessable';
+  const state = familyState(p);
+  const unreadable = state !== 'count';
   return (
     <div className="rounded-card-sm border border-lavender-300/12 bg-[rgba(30,20,66,0.6)] p-5">
       <p className="text-xs uppercase tracking-[0.12em] text-gold-400 print-muted">{label}</p>
       {unreadable ? (
-        <p className="mt-2 font-display text-xl text-ink-soft print-dark">Can’t read from these photos</p>
+        <p className="mt-2 font-display text-xl text-ink-soft print-dark">{state === 'none' ? NONE_SHOWN : 'Can’t read from these photos'}</p>
       ) : (
         <p className="mt-1 font-display text-[34px] leading-tight text-white print-dark">
           {p.range} <span className="text-[22px]">{countLabel(p.range, one, many)}</span>

@@ -79,6 +79,10 @@ export default function App() {
   const [curious, setCurious] = useState<Curious | null>(null);
   const [photos, setPhotos] = useState<Partial<Record<SlotId, string>>>({});
   const [issues, setIssues] = useState<Partial<Record<SlotId, string>>>({});
+  // True when every flagged photo can be read but misses some lines: the person may go ahead anyway.
+  const [issuesSoft, setIssuesSoft] = useState(false);
+  // The email given for this free reading, so "continue with these photos" doesn't ask again.
+  const emailRef = useRef<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [botToken, setBotToken] = useState<string | null>(null);
@@ -191,7 +195,8 @@ export default function App() {
     else setStep('email');
   }
 
-  async function submit(email: string | null) {
+  async function submit(email: string | null, acceptPhotoLimits = false) {
+    emailRef.current = email;
     const req: ReadingRequest = {
       mode,
       focus,
@@ -208,6 +213,7 @@ export default function App() {
       turnstileToken: botToken ?? undefined,
       paidSession: paidSession ?? undefined,
       email: email ?? undefined,
+      acceptPhotoLimits: acceptPhotoLimits || undefined,
     };
     setBotToken(null);
     setBotKey((k) => k + 1);
@@ -231,6 +237,8 @@ export default function App() {
             setObservations(e.observations);
           } else if (e.type === 'photo_issues') {
             setIssues(Object.fromEntries(e.issues.map((i) => [i.slot, i.reason])));
+            setIssuesSoft(e.issues.every((i) => i.soft));
+            track('photo_issues', { count: String(e.issues.length), soft: e.issues.every((i) => i.soft) });
             setStep('photos');
           } else if (e.type === 'error') {
             setError(e.message);
@@ -327,15 +335,38 @@ export default function App() {
 
         {step === 'photos' && (
           <>
-            {Object.keys(issues).length > 0 && (
-              <div
-                role="alert"
-                className="mx-auto mt-10 flex max-w-xl items-start gap-3 rounded-card-sm border border-red-400/40 bg-red-950/40 px-5 py-4 text-base text-red-100"
-              >
-                <AlertCircle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
-                Some photos couldn’t be read clearly. Please replace the flagged ones and try again.
-              </div>
-            )}
+            {Object.keys(issues).length > 0 &&
+              (issuesSoft ? (
+                <div
+                  role="alert"
+                  className="mx-auto mt-10 flex max-w-xl items-start gap-3 rounded-card-sm border border-gold-400/40 bg-[rgba(60,40,10,0.45)] px-5 py-4 text-base text-ink-soft"
+                >
+                  <AlertCircle size={20} className="mt-0.5 shrink-0 text-gold-400" aria-hidden="true" />
+                  <div>
+                    <p>
+                      We can read your photos, but some lines aren’t clear enough to read accurately. Retake the flagged{' '}
+                      {Object.keys(issues).length > 1 ? 'photos' : 'photo'} for a fuller reading, or continue and those answers will say they
+                      couldn’t be read.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!!config?.turnstileSiteKey && !botToken}
+                      onClick={() => void submit(paidSession ? null : emailRef.current, true)}
+                      className="mt-2 text-gold-400 underline underline-offset-2 hover:text-gold-300 disabled:cursor-wait disabled:opacity-50"
+                    >
+                      Continue with these photos
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  role="alert"
+                  className="mx-auto mt-10 flex max-w-xl items-start gap-3 rounded-card-sm border border-red-400/40 bg-red-950/40 px-5 py-4 text-base text-red-100"
+                >
+                  <AlertCircle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  Some photos couldn’t be read clearly. Please replace the flagged ones and try again.
+                </div>
+              ))}
             <StepPhotos
               mode={mode}
               people={people}
