@@ -37,7 +37,7 @@ function doPost(e) {
     if (data.action === 'contact') {
       sendContactEmail(data, props.getProperty('CONTACT_TO') || DEFAULT_TO, props.getProperty('FROM_ALIAS'));
     } else if (data.action === 'email') {
-      send(clean(data.to, 200), clean(data.subject, 200), clean(data.body, 10000), null, props.getProperty('FROM_ALIAS'));
+      send(clean(data.to, 200), clean(data.subject, 200), clean(data.body, 10000), null, props.getProperty('FROM_ALIAS'), clean(data.htmlBody, 100000));
     } else {
       return reply({ ok: false, error: 'Unknown action' });
     }
@@ -59,9 +59,11 @@ function sendContactEmail(data, to, alias) {
   send(to, subject, body, clean(data.email, 200), alias);
 }
 
-function send(to, subject, body, replyTo, alias) {
+/** body is the plain-text version; htmlBody (optional) is the styled version most mail apps show. */
+function send(to, subject, body, replyTo, alias, htmlBody) {
   const options = { name: 'Palm Readings AI' };
   if (replyTo) options.replyTo = replyTo;
+  if (htmlBody) options.htmlBody = htmlBody;
   if (alias) {
     options.from = alias;
     GmailApp.sendEmail(to, subject, body, options);

@@ -243,6 +243,12 @@ body {
   to { opacity: 1; transform: none; }
 }
 
+/* The unlock bar that appears at the top of a free preview. */
+@keyframes slide-down {
+  from { transform: translateY(-100%); }
+  to { transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
