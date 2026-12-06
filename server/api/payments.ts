@@ -5,7 +5,7 @@ import { READING_ID_RE, type CheckoutStatus, type Focus, type Mode, type SiteCon
 import { sendPaidReadingEmail } from '../email';
 import type { Env } from '../env';
 import { placeOf } from '../geo';
-import { confirmPaid, createPurchase, ensureVisitor, freeAvailable, getPurchase, markPaid, prices, unsubscribe } from '../payments';
+import { claimPurchaseEmail, confirmPaid, createPurchase, ensureVisitor, freeAvailable, getPurchase, markPaid, prices, releasePurchaseEmail, unsubscribe, type Purchase } from '../payments';
 import { writeFull } from '../pipeline';
 import { getProvider } from '../providers';
 import { clearWriting, getReading, saveFullReading, startWritingFull } from '../store';
@@ -99,13 +99,28 @@ export async function handleStripeWebhook(request: Request, env: Env, ctx: Execu
     if (s.payment_status === 'paid' || s.payment_status === 'no_payment_required') {
       const p = await markPaid(env, s.id, s.customer_details?.email ?? null);
       // An unlocked preview: send its link now (a reading paid up front is emailed once it's made).
-      if (p?.kind === 'unlock' && p.reading_id && p.email) {
-        const link = `${new URL(request.url).origin}/r/${p.reading_id}/`;
-        ctx.waitUntil(sendPaidReadingEmail(env, p.email, link).catch((e) => console.error('Paid email failed:', e)));
-      }
+      if (p) ctx.waitUntil(emailUnlockOnce(env, new URL(request.url).origin, p));
     }
   }
   return Response.json({ received: true });
+}
+
+/**
+ * Emails the link of an unlocked preview to the address used at checkout, once: the Stripe webhook and
+ * the buyer's return to the site (handleUnlock) both call this, and whichever comes first sends it.
+ */
+async function emailUnlockOnce(env: Env, origin: string, p: Purchase) {
+  if (p.kind !== 'unlock' || !p.reading_id || !p.email || !p.paid_at) return;
+  try {
+    if (!(await claimPurchaseEmail(env, p.session_id))) return;
+    const sent = await sendPaidReadingEmail(env, p.email, `${origin}/r/${p.reading_id}/`).catch((e) => {
+      console.error('Paid email failed:', e);
+      return false;
+    });
+    if (!sent) await releasePurchaseEmail(env, p.session_id);
+  } catch (e) {
+    console.error('Paid email failed:', e);
+  }
 }
 
 /**
@@ -117,9 +132,13 @@ export async function handleUnlock(request: Request, env: Env, ctx: ExecutionCon
   let data = await getReading(env, id);
   if (!data) return Response.json({ error: 'Not found' }, { status: 404 });
 
-  if (data.tier === 'preview' && !data.paidAt && body.checkout) {
+  if (data.tier === 'preview' && body.checkout) {
     const p = await confirmPaid(env, request, body.checkout);
-    if (p?.kind === 'unlock' && p.reading_id === id) data = (await getReading(env, id)) ?? data;
+    if (p?.kind === 'unlock' && p.reading_id === id) {
+      if (!data.paidAt) data = (await getReading(env, id)) ?? data;
+      // Doesn't wait for the Stripe webhook, which may be late or missing.
+      ctx.waitUntil(emailUnlockOnce(env, new URL(request.url).origin, p));
+    }
   }
   if (data.tier === 'preview' && !data.paidAt) return Response.json({ error: 'This reading hasn’t been unlocked yet.', code: 'payment_required' }, { status: 402 });
 

@@ -95,11 +95,12 @@ export interface Purchase {
   email: string | null;
   paid_at: string | null;
   used_at: string | null;
+  emailed_at: string | null;
   country: string | null;
   region: string | null;
 }
 
-export async function createPurchase(env: Env, p: Omit<Purchase, 'paid_at' | 'used_at' | 'email'>) {
+export async function createPurchase(env: Env, p: Omit<Purchase, 'paid_at' | 'used_at' | 'email' | 'emailed_at'>) {
   await env.DB.prepare(
     `INSERT INTO purchases (session_id, created_at, kind, mode, focus, reading_id, amount_cents, success_url, country, region)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -121,6 +122,19 @@ export async function markPaid(env: Env, sessionId: string, email: string | null
     await env.DB.prepare('UPDATE readings SET paid_at = COALESCE(paid_at, ?), amount_cents = ? WHERE id = ?').bind(now, p.amount_cents, p.reading_id).run();
   }
   return p;
+}
+
+/** Claims the right to email this purchase's link. True for exactly one caller, until released. */
+export async function claimPurchaseEmail(env: Env, sessionId: string): Promise<boolean> {
+  const res = await env.DB.prepare('UPDATE purchases SET emailed_at = ? WHERE session_id = ? AND emailed_at IS NULL')
+    .bind(new Date().toISOString(), sessionId)
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+/** Undoes a claim when the email couldn't be sent, so the next caller can try. */
+export async function releasePurchaseEmail(env: Env, sessionId: string) {
+  await env.DB.prepare('UPDATE purchases SET emailed_at = NULL WHERE session_id = ?').bind(sessionId).run();
 }
 
 /**
