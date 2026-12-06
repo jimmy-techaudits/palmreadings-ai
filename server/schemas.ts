@@ -2,7 +2,7 @@
 // providers accept in strict mode: every object lists all properties as required
 // and sets additionalProperties: false.
 
-import { LINE_KEYS } from '../shared/types';
+import { LINE_KEYS, PHOTO_FEATURES } from '../shared/types';
 
 type Schema = Record<string, unknown>;
 
@@ -62,7 +62,7 @@ const hand = obj({
     }),
     'Short horizontal lines on the palm edge below the little finger. Count only lines actually visible. Empty if the edge is not visible.',
   ),
-  children_lines_visible: { type: 'integer', description: 'Fine vertical lines rising from the relationship lines. 0 if none or not visible.' },
+  children_lines_visible: { type: 'integer', description: 'Fine vertical lines rising from the relationship lines. 0 if none, or if the edge could not be read (then list children_lines as unreadable on that photo).' },
   notes: str('Anything else notable about this hand. Empty string if nothing.'),
 });
 
@@ -71,7 +71,11 @@ export const observationSchema: Schema = obj({
     obj({
       slot: str('The photo label exactly as given.'),
       usable: { type: 'boolean', description: 'False only if this photo cannot be read: not a human hand, wrong view, too blurry, too dark, or lines hidden.' },
-      issue: str('Short, friendly fix-it instruction if not usable (e.g. "Too dark: try near a window"). Empty string if usable.'),
+      unreadable: arr(
+        enumOf([...PHOTO_FEATURES]),
+        'Features this photo is meant to show that you could not read BECAUSE OF THE PHOTO: blur, low resolution, glare, shadow, angle, distance, cropping, or fingers in the way. A palm photo is meant to show heart, head, life and fate; a pinky-side photo is meant to show relationship_lines and children_lines. Do not list a feature that you can see clearly enough to tell is faint, short or absent on the hand itself: that is a reading, not a photo problem. Empty if the photo shows everything it should.',
+      ),
+      issue: str('Short, friendly fix-it instruction when the photo is not usable or anything is listed in unreadable, naming what to change (e.g. "Too dark: try near a window", "The edge is out of focus: hold the camera closer and tap to focus on it"). Empty string otherwise.'),
     }),
   ),
   hands: arr(hand, 'One entry per distinct hand (left/right), merging palm and side views of the same hand.'),
@@ -83,7 +87,7 @@ const lineRef = (description: string) => enumOf([...LINE_KEYS, 'none'], descript
 
 const prediction = (what: string) =>
   obj({
-    range: str(`The number of ${what} as a single number or a small range, e.g. "2" or "1–2". "?" only when visibility is "not_assessable".`),
+    range: str(`The number of ${what} as a single number or a small range, e.g. "2" or "1–2". "?" when no lines could be counted: with visibility "not_assessable" if the photo could not show them, otherwise the edge was readable and none show.`),
     confidence: enumOf(['high', 'medium', 'low']),
     visibility: seen('How clearly the lines this is read from could be seen in the photos.'),
     summary: str('One plain sentence on what this means, e.g. "One deep, lasting partnership stands out, with an earlier romance before it."'),
@@ -96,7 +100,7 @@ const glanceItem = (description: string) =>
       detail: str('One short line on what it is based on, e.g. "Fate line strengthens from mid-palm".'),
       summary: str('One plain, specific sentence on what this means for the person, e.g. "You do your best work shaping ideas and leading others, more than following a set track."'),
       line: lineRef('The line this answer mainly comes from; "none" for hand shape, fingers, thumb or mounts.'),
-      visibility: seen('How clearly the features behind this answer could be seen. "not_assessable" if they could not be read; then say so in answer.'),
+      visibility: seen('How clearly the features behind this answer could be seen. "not_assessable" only if the photos could not show them; then say so in answer. A line seen to be faint or absent on the hand is a reading, not "not_assessable".'),
     },
     description,
   );

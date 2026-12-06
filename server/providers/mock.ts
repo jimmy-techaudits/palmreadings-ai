@@ -53,7 +53,7 @@ function mockObservation(req: JsonRequest): PersonObservation {
   const slots = [...new Set(text.match(/p[01]-(left|right)-(palm|side)/g) ?? [])];
   const hasSide = slots.some((s) => s.endsWith('side'));
   return {
-    photo_checks: slots.map((slot) => ({ slot, usable: true, issue: '' })),
+    photo_checks: slots.map((slot) => ({ slot, usable: true, unreadable: [], issue: '' })),
     hands: [hand('left', false), hand('right', hasSide)],
     overall_confidence: 'medium',
   };

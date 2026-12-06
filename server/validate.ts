@@ -22,6 +22,7 @@ export function validateRequest(body: unknown): string | null {
   if (r.marketingConsent !== undefined && typeof r.marketingConsent !== 'boolean') return 'Invalid marketingConsent';
   if (r.curious !== undefined && !(CURIOUS_TOPICS as readonly string[]).includes(r.curious)) return 'Invalid curious';
   if (r.email !== undefined && (typeof r.email !== 'string' || r.email.length > 200 || !EMAIL_RE.test(r.email.trim()))) return 'Please enter a valid email address.';
+  if (r.acceptPhotoLimits !== undefined && typeof r.acceptPhotoLimits !== 'boolean') return 'Invalid acceptPhotoLimits';
   if (r.paidSession !== undefined && (typeof r.paidSession !== 'string' || r.paidSession.length > 200)) return 'Invalid payment';
   if (!Array.isArray(r.photos) || r.photos.length > 6) return 'Invalid photos';
   const allowed = new Set(photoSlots(r.people, r.includeFamily).map((s) => s.slot));

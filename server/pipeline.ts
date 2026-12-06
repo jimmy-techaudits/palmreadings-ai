@@ -1,4 +1,4 @@
-import type { PersonObservation, Reading, ReadingRequest, StreamEvent } from '../shared/types';
+import type { PersonObservation, PhotoFeature, PhotoIssue, Reading, ReadingRequest, StreamEvent } from '../shared/types';
 import { sectionPlan } from '../shared/plan';
 import { fullUserText, interpretSystem, OBSERVE_SYSTEM, observeUserText, previewUserText, slotLabel, type ReadingContext } from './prompts';
 import type { Part, Provider } from './providers/types';
@@ -31,6 +31,45 @@ export async function observe(req: ReadingRequest, provider: Provider): Promise<
       });
     }),
   );
+}
+
+const FEATURE_NAMES: Record<PhotoFeature, string> = {
+  heart: 'heart line',
+  head: 'head line',
+  life: 'life line',
+  fate: 'fate line',
+  relationship_lines: 'relationship lines',
+  children_lines: 'children lines',
+};
+const SIDE_FEATURES: PhotoFeature[] = ['relationship_lines', 'children_lines'];
+
+const listOf = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
+/**
+ * Photos to retake before anything is written. Photos that can't be read at all always come back.
+ * Photos that can be read but don't show a line the reading depends on (because of the photo, not
+ * the hand) come back as soft issues, unless the person has already chosen to go ahead with them:
+ * better to ask for a sharper photo now than to answer "can't read" in the reading.
+ */
+export function photoIssues(req: ReadingRequest, observations: PersonObservation[]): PhotoIssue[] {
+  const sent = new Set<string>(req.photos.map((p) => p.slot));
+  const issues: PhotoIssue[] = [];
+  for (const c of observations.flatMap((o) => o.photo_checks)) {
+    const slot = c.slot.split(' ')[0];
+    if (!sent.has(slot)) continue;
+    if (!c.usable) {
+      issues.push({ slot, reason: c.issue || 'This photo could not be read clearly.' });
+      continue;
+    }
+    if (req.acceptPhotoLimits) continue;
+    const side = slot.endsWith('-side');
+    const missed = (c.unreadable ?? []).filter((f) => (side ? SIDE_FEATURES.includes(f) : !SIDE_FEATURES.includes(f)));
+    if (missed.length === 0) continue;
+    const what = listOf(missed.map((f) => FEATURE_NAMES[f]));
+    const fix = c.issue || (side ? 'Hold the camera closer to the edge below your little finger, in bright light, and tap to focus.' : 'Try a closer, sharper photo in bright, even light.');
+    issues.push({ slot, soft: true, reason: `Your ${what} ${missed.length > 1 ? 'aren’t' : 'isn’t'} clear enough to read in this photo. ${fix}` });
+  }
+  return issues;
 }
 
 /** Lines that were actually seen on any hand: answers may only point at these. */
@@ -127,10 +166,7 @@ export async function runReading(
   emit({ type: 'stage', stage: 'observing' });
   const observations = await observe(req, provider);
 
-  const issues = observations
-    .flatMap((o) => o.photo_checks)
-    .filter((c) => !c.usable)
-    .map((c) => ({ slot: c.slot.split(' ')[0], reason: c.issue || 'This photo could not be read clearly.' }));
+  const issues = photoIssues(req, observations);
   if (issues.length > 0) {
     emit({ type: 'photo_issues', issues });
     return;
